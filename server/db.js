@@ -76,11 +76,31 @@ CREATE TABLE IF NOT EXISTS comments (
   deleted INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_comments_video ON comments(video_id);
+CREATE TABLE IF NOT EXISTS channels (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  handle TEXT UNIQUE NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  avatar TEXT,
+  banner TEXT,
+  links TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_channels_handle ON channels(handle);
 CREATE TABLE IF NOT EXISTS subscriptions (
-  channel_id TEXT NOT NULL,
-  subscriber_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  subscriber_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (channel_id, subscriber_id)
+);
+CREATE INDEX IF NOT EXISTS idx_subs_subscriber ON subscriptions(subscriber_id);
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
 );
 CREATE TABLE IF NOT EXISTS playlists (
   id TEXT PRIMARY KEY,
@@ -90,9 +110,9 @@ CREATE TABLE IF NOT EXISTS playlists (
   visibility TEXT NOT NULL DEFAULT 'private',
   created_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS playlist_items (
-  playlist_id TEXT NOT NULL,
-  video_id TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS playlist_videos (
+  playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
   position INTEGER NOT NULL DEFAULT 0,
   added_at INTEGER NOT NULL,
   PRIMARY KEY (playlist_id, video_id)
@@ -103,9 +123,9 @@ CREATE TABLE IF NOT EXISTS watch_later (
   added_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, video_id)
 );
-CREATE TABLE IF NOT EXISTS history (
-  user_id TEXT NOT NULL,
-  video_id TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS watch_history (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
   position REAL NOT NULL DEFAULT 0,
   duration REAL NOT NULL DEFAULT 0,
   watched_at INTEGER NOT NULL,
@@ -177,6 +197,67 @@ export function all(sql, params = []) {
     st.finalize();
   }
 }
+
+/* ------------------------------------------------------- migrations (v2) */
+function tableSql(name) {
+  const r = get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [name]);
+  return r?.sql || '';
+}
+
+db.exec('PRAGMA foreign_keys = OFF');
+
+// Every existing user gets a personal channel; handles mirror account handles.
+for (const u of all('SELECT * FROM users')) {
+  if (get('SELECT id FROM channels WHERE user_id = ?', [u.id])) continue;
+  let handle = String(u.handle || u.username || 'user').toLowerCase().replace(/[^a-z0-9_.]+/g, '').slice(0, 24) || 'user';
+  const base = handle;
+  let i = 1;
+  while (get('SELECT id FROM channels WHERE handle = ?', [handle])) handle = `${base}${i++}`;
+  run(
+    'INSERT INTO channels(id, user_id, name, handle, description, avatar, banner, links, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+    [uid('ch_'), u.id, u.username || handle, handle, u.bio || '', null, null, '[]', u.created_at || now(), now()],
+  );
+}
+
+// Rebuild subscriptions so channel_id references channels(id) (legacy rows stored user ids).
+if (tableSql('subscriptions') && !/REFERENCES channels/i.test(tableSql('subscriptions'))) {
+  const legacy = all('SELECT * FROM subscriptions');
+  db.exec(`
+    CREATE TABLE subscriptions_v2 (
+      channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+      subscriber_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (channel_id, subscriber_id)
+    );
+  `);
+  for (const s of legacy) {
+    const ch = get('SELECT id FROM channels WHERE user_id = ?', [s.channel_id]) || get('SELECT id FROM channels WHERE id = ?', [s.channel_id]);
+    if (!ch) continue;
+    if (!get('SELECT id FROM users WHERE id = ?', [s.subscriber_id])) continue;
+    run('INSERT OR IGNORE INTO subscriptions_v2(channel_id, subscriber_id, created_at) VALUES(?,?,?)', [ch.id, s.subscriber_id, s.created_at]);
+  }
+  db.exec('DROP TABLE subscriptions; ALTER TABLE subscriptions_v2 RENAME TO subscriptions;');
+}
+
+// Move legacy rows into the relational tables with real foreign keys.
+if (tableSql('history')) {
+  for (const h of all('SELECT * FROM history')) {
+    if (!get('SELECT id FROM users WHERE id = ?', [h.user_id])) continue;
+    if (!get('SELECT id FROM videos WHERE id = ?', [h.video_id])) continue;
+    run('INSERT OR IGNORE INTO watch_history(user_id, video_id, position, duration, watched_at) VALUES(?,?,?,?,?)', [h.user_id, h.video_id, h.position, h.duration, h.watched_at]);
+  }
+  db.exec('DROP TABLE history;');
+}
+if (tableSql('playlist_items')) {
+  for (const it of all('SELECT * FROM playlist_items')) {
+    if (!get('SELECT id FROM playlists WHERE id = ?', [it.playlist_id])) continue;
+    if (!get('SELECT id FROM videos WHERE id = ?', [it.video_id])) continue;
+    run('INSERT OR IGNORE INTO playlist_videos(playlist_id, video_id, position, added_at) VALUES(?,?,?,?)', [it.playlist_id, it.video_id, it.position, it.added_at]);
+  }
+  db.exec('DROP TABLE playlist_items;');
+}
+
+db.exec('PRAGMA foreign_keys = ON');
 
 export function getSetting(key, fallback = null) {
   const row = get('SELECT value FROM settings WHERE key = ?', [key]);
