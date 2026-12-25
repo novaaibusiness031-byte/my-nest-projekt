@@ -92,37 +92,54 @@ export default function Home() {
         </div>
       )}
 
-      {trending && trending.length > 0 && category === 'All' && (
+      {category === 'All' && (
         <section className="section">
           <div className="section-head">
             <h2><Icon name="trending" size={20} /> Trending</h2>
+            <Link to="/results" className="section-link">View all</Link>
           </div>
-          <HScroll>
-            {trending.map((v) => (
-              <div className="hcard" key={v.id}><VideoCard video={v} /></div>
-            ))}
-          </HScroll>
+          {trending && trending.length > 0 ? (
+            <HScroll>
+              {trending.map((v) => (
+                <div className="hcard" key={v.id}><VideoCard video={v} /></div>
+              ))}
+            </HScroll>
+          ) : (
+            <p className="muted section-empty">
+              {trending === null
+                ? 'Loading trending videos…'
+                : 'Trending videos will appear here as soon as creators start publishing.'}
+            </p>
+          )}
         </section>
       )}
 
-      {shorts && shorts.length > 0 && category === 'All' && (
+      {category === 'All' && (
         <section className="section">
           <div className="section-head">
             <h2><span className="shorts-mark"><Icon name="shorts" size={16} /></span> Shorts</h2>
             <Link to="/shorts" className="section-link">View all</Link>
           </div>
-          <HScroll>
-            {shorts.map((s) => (
-              <Link to={`/shorts/${s.id}`} key={s.id} className="short-card">
-                <div className="short-thumb" style={{ background: s.thumbnail ? undefined : gradFor(s.id) }}>
-                  {s.thumbnail && <img src={s.thumbnail} alt="" loading="lazy" />}
-                  <span className="short-play"><Icon name="play" size={18} /></span>
-                </div>
-                <div className="short-title">{s.title}</div>
-                <div className="short-meta">{fmtViews(s.views)} views</div>
-              </Link>
-            ))}
-          </HScroll>
+          {shorts && shorts.length > 0 ? (
+            <HScroll>
+              {shorts.map((s) => (
+                <Link to={`/shorts/${s.id}`} key={s.id} className="short-card">
+                  <div className="short-thumb" style={{ background: s.thumbnail ? undefined : gradFor(s.id) }}>
+                    {s.thumbnail && <img src={s.thumbnail} alt="" loading="lazy" />}
+                    <span className="short-play"><Icon name="play" size={18} /></span>
+                  </div>
+                  <div className="short-title">{s.title}</div>
+                  <div className="short-meta">{fmtViews(s.views)} views</div>
+                </Link>
+              ))}
+            </HScroll>
+          ) : (
+            <p className="muted section-empty">
+              {shorts === null
+                ? 'Loading Shorts…'
+                : 'No Shorts yet — upload a vertical video (up to 60 seconds) to start the Shorts feed.'}
+            </p>
+          )}
         </section>
       )}
 
