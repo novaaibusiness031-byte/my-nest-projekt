@@ -314,8 +314,11 @@ try {
   check('bob logged out', r.status === 200 && !r.data?.user);
   r = await anon('/does-not-exist-api');
   check('API unknown returns 404 JSON', r.status === 404, String(r.status));
-  r = await anon('/watch/anything');
-  check('SPA fallback serves index.html', r.status === 200 && typeof r.data === 'string' && r.data.includes('<div id="root">'), String(r.status));
+  r = await anon('/media/does-not-exist.mp4');
+  check('missing media returns 404 JSON', r.status === 404, String(r.status));
+  const spa = await fetch(BASE + '/watch/anything');
+  const spaHtml = await spa.text();
+  check('SPA fallback serves index.html', spa.status === 200 && spaHtml.includes('<div id="root">'), `${spa.status} ${spaHtml.slice(0, 60).replace(/\n/g, ' ')}`);
 } catch (err) {
   failed += 1;
   failures.push('unexpected error: ' + err.message);
