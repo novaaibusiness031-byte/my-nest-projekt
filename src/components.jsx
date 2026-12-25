@@ -51,6 +51,15 @@ const PATHS = {
   screen: 'M4 4h16v12H4zM8 20h8M12 16v4',
   category: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   login: 'M13 5H5v14h8M13 12h8M18 8l3 4-3 4',
+  like: 'M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm0 0 4.2-7.6a1.6 1.6 0 0 1 3 .7V9h5.3a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 18.1 20H7',
+  comment: 'M4 5h16v11H8l-4 4z',
+  bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+  chevronUp: 'M6 15l6-6 6 6',
+  video: 'M4 4h16v12H4zM8 20h8M12 16v4',
+  subscriptions: 'M4 6h16M4 12h16M4 18h10M18 16v6M15 19h6',
+  watchLater: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
 };
 
 export function Icon({ name, size = 22, className = '' }) {
