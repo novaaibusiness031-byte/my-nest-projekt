@@ -1042,3 +1042,8 @@ ol.about-card, ul.about-card { list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; scroll-behavior: auto !important; }
 }
+
+.section-empty {
+  padding: 4px 2px 12px;
+  margin: 0;
+}
